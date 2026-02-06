@@ -11,12 +11,73 @@ st.set_page_config(
 )
 
 # Database Connection
-DB_FILE = 'ewaste.db'
+# Database Connection
+# Try to locate the database in common locations
+possible_paths = [
+    'ewaste.db',                 # Root directory (Streamlit Cloud default)
+    'instance/ewaste.db',        # Flask instance directory
+    '../instance/ewaste.db'      # Parent instance directory
+]
+
+DB_FILE = 'ewaste.db' # Default fallback
+for path in possible_paths:
+    if os.path.exists(path):
+        DB_FILE = path
+        break
 
 def get_connection():
     """Create a database connection."""
     conn = sqlite3.connect(DB_FILE)
     return conn
+
+def init_db_if_needed():
+    """Initialize database and seed data if it doesn't exist."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        
+        # Check if table exists
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='markers'")
+        table_exists = cursor.fetchone()
+        
+        if not table_exists:
+            # Create table
+            cursor.execute('''
+                CREATE TABLE markers (
+                    id INTEGER PRIMARY KEY,
+                    lat FLOAT NOT NULL,
+                    lng FLOAT NOT NULL,
+                    state VARCHAR(100) NOT NULL,
+                    city VARCHAR(100) NOT NULL,
+                    locality VARCHAR(200) NOT NULL,
+                    category VARCHAR(20) NOT NULL,
+                    contact VARCHAR(200) NOT NULL,
+                    is_active BOOLEAN NOT NULL DEFAULT 1,
+                    created_at DATETIME
+                )
+            ''')
+            
+            # Seed Demo Data (Pune)
+            demo_data = [
+                (18.5204, 73.8567, 'Maharashtra', 'Pune', 'Kothrud (Demo)', 'large', '+91 98765 43210', 1, '2024-01-01 10:00:00'),
+                (18.5304, 73.8467, 'Maharashtra', 'Pune', 'Shivaji Nagar (Demo)', 'devices', '+91 87654 32109', 1, '2024-01-01 11:00:00'),
+                (18.5104, 73.8667, 'Maharashtra', 'Pune', 'Camp (Demo)', 'small', '+91 76543 21098', 0, '2024-01-01 12:00:00')
+            ]
+            
+            cursor.executemany('''
+                INSERT INTO markers (lat, lng, state, city, locality, category, contact, is_active, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', demo_data)
+            
+            conn.commit()
+            st.toast("Initialized new database with demo data!", icon="🎉")
+    except Exception as e:
+        st.error(f"Database initialization failed: {e}")
+    finally:
+        conn.close()
+
+# Initialize DB on app start
+init_db_if_needed()
 
 def load_data():
     """Load marker data from SQLite."""
@@ -25,7 +86,8 @@ def load_data():
         query = "SELECT * FROM markers"
         df = pd.read_sql_query(query, conn)
         # Convert boolean integer (0/1) to boolean if needed, though SQLite uses 0/1
-        df['is_active'] = df['is_active'].astype(bool)
+        if not df.empty and 'is_active' in df.columns:
+            df['is_active'] = df['is_active'].astype(bool)
         return df
     except Exception as e:
         st.error(f"Error loading data: {e}")
