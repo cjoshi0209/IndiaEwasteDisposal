@@ -5,6 +5,7 @@ An interactive web application for mapping e-waste disposal locations across Ind
 ![Python](https://img.shields.io/badge/Python-3.9+-blue.svg)
 ![Flask](https://img.shields.io/badge/Flask-3.0-green.svg)
 ![Leaflet](https://img.shields.io/badge/Leaflet-1.9-brightgreen.svg)
+[![CI](https://github.com/cjoshi0209/IndiaEwasteDisposal/actions/workflows/ci.yml/badge.svg)](https://github.com/cjoshi0209/IndiaEwasteDisposal/actions/workflows/ci.yml)
 
 ## Features
 
